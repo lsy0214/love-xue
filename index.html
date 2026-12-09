@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<title>love xue</title>
+<title>Love Xiaoxue Forever</title>
 <style>
   html, body {
     margin: 0;
@@ -39,7 +39,7 @@
     font-style: italic;
     font-size: clamp(26px, 4.8vh, 68px);
     line-height: 1.15;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     white-space: nowrap;
     text-shadow:
       0 0 8px rgba(255, 255, 255, 0.45),
@@ -54,9 +54,9 @@
   }
   @media (max-width: 640px), (max-aspect-ratio: 3/4) {
     #msg {
-      top: 11%;
-      left: 7vw;
-      font-size: clamp(24px, 7vw, 44px);
+      top: 10%;
+      left: 6vw;
+      font-size: clamp(22px, 6.4vw, 42px);
     }
   }
 </style>
@@ -64,7 +64,7 @@
 <body>
 <div id="stage">
   <canvas id="gl"></canvas>
-  <div id="msg">love xue</div>
+  <div id="msg">Love Xiaoxue Forever</div>
   <canvas id="snow"></canvas>
 </div>
 <script>
@@ -79,6 +79,7 @@
   var STAR_POINTS   = 1200;
   var HEART_POINTS  = 1000;
   var SNOW2D_POINTS = 10;
+  var GIFT_COUNT    = 130;
   var TREE_HEIGHT   = 12.0;
 
   var CAM_DIST   = 13.0;
@@ -86,6 +87,18 @@
   var PITCH      = -0.25;
 
   var SPIN_SPEED = 0.0045 * 60; // 原版每帧 0.0045 rad @60fps
+
+  /* 礼物包装颜色 */
+  var GIFT_COLORS = [
+    [0.93, 0.13, 0.22], // 红
+    [0.08, 0.66, 0.36], // 绿
+    [0.13, 0.42, 0.95], // 蓝
+    [0.98, 0.74, 0.16], // 金
+    [0.62, 0.28, 0.95], // 紫
+    [0.97, 0.34, 0.60], // 粉
+    [0.08, 0.74, 0.75], // 青
+    [0.99, 0.49, 0.12]  // 橙
+  ];
 
   /* ================== 工具函数 ================== */
   function rand(a, b) { return a + Math.random() * (b - a); }
@@ -212,6 +225,98 @@
     };
   }
 
+  /* ================== 生成挂满树的礼物盒 ================== */
+  function buildGifts() {
+    var boxPos = [], boxCol = [], boxUv = [];
+    var linePos = [], lineCol = [];
+
+    /* 立方体 6 个面：局部坐标 ±1，配不同明暗模拟立体感 */
+    var faces = [
+      { shade: 1.16, corners: [[-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]] },   // 顶
+      { shade: 0.50, corners: [[-1, -1, 1], [1, -1, 1], [1, -1, -1], [-1, -1, -1]] }, // 底
+      { shade: 1.00, corners: [[-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]] },     // +z
+      { shade: 0.82, corners: [[1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]] }, // -z
+      { shade: 0.78, corners: [[1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]] },     // +x
+      { shade: 0.90, corners: [[-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]] }  // -x
+    ];
+    var uvs = [[0, 0], [1, 0], [1, 1], [0, 1]];
+
+    function addBox(cx, cy, cz, hx, hy, hz, yaw, color) {
+      var c = Math.cos(yaw), s = Math.sin(yaw);
+      for (var fi = 0; fi < 6; fi++) {
+        var face = faces[fi];
+        var sh = face.shade;
+        var r = Math.min(1, color[0] * sh);
+        var g = Math.min(1, color[1] * sh);
+        var b = Math.min(1, color[2] * sh);
+        for (var t = 0; t < 2; t++) {
+          var idx = t === 0 ? [0, 1, 2] : [0, 2, 3];
+          for (var k = 0; k < 3; k++) {
+            var ci = idx[k];
+            var lx = face.corners[ci][0] * hx;
+            var ly = face.corners[ci][1] * hy;
+            var lz = face.corners[ci][2] * hz;
+            boxPos.push(cx + lx * c + lz * s, cy + ly, cz - lx * s + lz * c);
+            boxCol.push(r, g, b);
+            boxUv.push(uvs[ci][0], uvs[ci][1]);
+          }
+        }
+      }
+    }
+
+    var gold = [1.0, 0.82, 0.33];
+
+    for (var i = 0; i < GIFT_COUNT; i++) {
+      /* 越往下树越宽，礼物也越密 */
+      var u = Math.random();
+      var f = 1 - Math.pow(1 - u, 1 / 2.1);   // 0..1，底部密集
+      var y = 0.6 + f * 10.5;                 // 0.6 .. 11.1
+      var hf = y / TREE_HEIGHT;
+
+      var wave = Math.max(0, Math.sin((hf * 5.8 + 0.15) * TAU));
+      var factor = 1 + 0.65 * wave;
+      var baseR = Math.pow(1 - hf, 1.1) * 3.9 * factor;
+
+      var r = Math.max(0.12, baseR * rand(0.92, 1.06));
+      var a = Math.random() * TAU;
+      var x = Math.cos(a) * r;
+      var z = Math.sin(a) * r;
+
+      var baseColor = GIFT_COLORS[Math.floor(Math.random() * GIFT_COLORS.length)];
+      var tint = rand(0.90, 1.06);
+      var color = [baseColor[0] * tint, baseColor[1] * tint, baseColor[2] * tint];
+
+      var s = rand(0.12, 0.22);
+      var hx = s * rand(0.85, 1.2);
+      var hy = s * rand(0.75, 1.1);
+      var hz = s * rand(0.85, 1.2);
+      var yaw = Math.random() * TAU;
+
+      addBox(x, y, z, hx, hy, hz, yaw, color);
+
+      /* 顶部蝴蝶结：两根交叉金条 + 中心结 */
+      var bowY = y + hy + s * 0.06;
+      addBox(x, bowY, z, s * 0.34, s * 0.055, s * 0.075, yaw + 0.65, gold);
+      addBox(x, bowY, z, s * 0.34, s * 0.055, s * 0.075, yaw - 0.65, gold);
+      addBox(x, bowY, z, s * 0.085, s * 0.085, s * 0.085, yaw, gold);
+
+      /* 挂绳：从礼物顶部斜向伸进树枝 */
+      var topY = y + hy + s * 0.12 + rand(0.35, 0.75);
+      linePos.push(x, y + hy + s * 0.10, z, x * 0.92, topY, z * 0.92);
+      lineCol.push(1.0, 0.95, 0.82, 1.0, 0.95, 0.82);
+    }
+
+    return {
+      positions: new Float32Array(boxPos),
+      colors: new Float32Array(boxCol),
+      uvs: new Float32Array(boxUv),
+      vertexCount: boxPos.length / 3,
+      linePositions: new Float32Array(linePos),
+      lineColors: new Float32Array(lineCol),
+      lineVertexCount: linePos.length / 3
+    };
+  }
+
   /* ================== WebGL ================== */
   var glCanvas = document.getElementById('gl');
   var gl = glCanvas.getContext('webgl', {
@@ -221,7 +326,7 @@
     powerPreference: 'high-performance'
   }) || glCanvas.getContext('experimental-webgl');
 
-  var vertexSrc = [
+  var pointVertexSrc = [
     'attribute vec3 aPos;',
     'attribute vec3 aColor;',
     'uniform float uAngle;',
@@ -250,7 +355,7 @@
     '}'
   ].join('\n');
 
-  var fragmentSrc = [
+  var pointFragmentSrc = [
     'precision mediump float;',
     'varying vec3 vColor;',
     'void main() {',
@@ -259,6 +364,83 @@
     '  if (d > 1.0) discard;',
     '  float alpha = 1.0 - smoothstep(0.55, 1.0, d);',
     '  gl_FragColor = vec4(vColor, alpha);',
+    '}'
+  ].join('\n');
+
+  var giftVertexSrc = [
+    'attribute vec3 aPos;',
+    'attribute vec3 aColor;',
+    'attribute vec2 aUv;',
+    'uniform float uAngle;',
+    'uniform float uAspect;',
+    'uniform float uZoom;',
+    'varying vec3 vColor;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  float ca = cos(uAngle);',
+    '  float sa = sin(uAngle);',
+    '  float xz = aPos.x * ca - aPos.z * sa;',
+    '  float zz = aPos.x * sa + aPos.z * ca;',
+    '  float cp = cos(-0.25);',
+    '  float sp = sin(-0.25);',
+    '  float yp = aPos.y * cp - zz * sp - 6.0;',
+    '  float zp = aPos.y * sp + zz * cp + 13.0;',
+    '  vColor = aColor;',
+    '  vUv = aUv;',
+    '  if (zp <= 0.1) {',
+    '    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);',
+    '    return;',
+    '  }',
+    '  float f = 1.26 * uZoom / zp;',
+    '  gl_Position = vec4(xz * f / uAspect, yp * f, zp / 60.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var giftFragmentSrc = [
+    'precision mediump float;',
+    'varying vec3 vColor;',
+    'varying vec2 vUv;',
+    'uniform vec3 uRibbon;',
+    'void main() {',
+    '  float band = min(abs(vUv.x - 0.5), abs(vUv.y - 0.5));',
+    '  float isRibbon = step(band, 0.085);',
+    '  vec3 col = mix(vColor, uRibbon, isRibbon);',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  var lineVertexSrc = [
+    'attribute vec3 aPos;',
+    'attribute vec3 aColor;',
+    'uniform float uAngle;',
+    'uniform float uAspect;',
+    'uniform float uZoom;',
+    'varying vec3 vColor;',
+    'void main() {',
+    '  float ca = cos(uAngle);',
+    '  float sa = sin(uAngle);',
+    '  float xz = aPos.x * ca - aPos.z * sa;',
+    '  float zz = aPos.x * sa + aPos.z * ca;',
+    '  float cp = cos(-0.25);',
+    '  float sp = sin(-0.25);',
+    '  float yp = aPos.y * cp - zz * sp - 6.0;',
+    '  float zp = aPos.y * sp + zz * cp + 13.0;',
+    '  vColor = aColor;',
+    '  if (zp <= 0.1) {',
+    '    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);',
+    '    return;',
+    '  }',
+    '  float f = 1.26 * uZoom / zp;',
+    '  gl_Position = vec4(xz * f / uAspect, yp * f, zp / 60.0, 1.0);',
+    '}'
+  ].join('\n');
+
+  var lineFragmentSrc = [
+    'precision mediump float;',
+    'varying vec3 vColor;',
+    'uniform float uAlpha;',
+    'void main() {',
+    '  gl_FragColor = vec4(vColor, uAlpha);',
     '}'
   ].join('\n');
 
@@ -272,10 +454,10 @@
     return s;
   }
 
-  function createProgram() {
+  function createProgram(vsSrc, fsSrc) {
     var p = gl.createProgram();
-    gl.attachShader(p, compile(gl.VERTEX_SHADER, vertexSrc));
-    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fragmentSrc));
+    gl.attachShader(p, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fsSrc));
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
       throw new Error(gl.getProgramInfoLog(p) || 'program link error');
@@ -283,34 +465,82 @@
     return p;
   }
 
-  var program = null;
-  var buffers = null;
-  var scene = null;
-  var uniforms = {};
+  var pointProgram = null, giftProgram = null, lineProgram = null;
+  var pointBuffers = null, giftBuffers = null, lineBuffers = null;
+  var pointScene = null, giftScene = null;
+  var pointUniforms = {}, giftUniforms = {}, lineUniforms = {};
   var angle = 0;
   var view = { w: 1, h: 1, dpr: 1 };
 
   if (gl) {
     try {
-      program = createProgram();
-      gl.useProgram(program);
+      /* --- 粒子 --- */
+      pointProgram = createProgram(pointVertexSrc, pointFragmentSrc);
+      gl.useProgram(pointProgram);
 
-      scene = buildScene();
-      buffers = {
+      pointScene = buildScene();
+      pointBuffers = {
         position: gl.createBuffer(),
         color: gl.createBuffer()
       };
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.position);
-      gl.bufferData(gl.ARRAY_BUFFER, scene.positions, gl.STATIC_DRAW);
-      gl.bindBuffer(gl.ARRAY_BUFFER, buffers.color);
-      gl.bufferData(gl.ARRAY_BUFFER, scene.colors, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pointBuffers.position);
+      gl.bufferData(gl.ARRAY_BUFFER, pointScene.positions, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pointBuffers.color);
+      gl.bufferData(gl.ARRAY_BUFFER, pointScene.colors, gl.STATIC_DRAW);
 
-      uniforms.aPos = gl.getAttribLocation(program, 'aPos');
-      uniforms.aColor = gl.getAttribLocation(program, 'aColor');
-      uniforms.uAngle = gl.getUniformLocation(program, 'uAngle');
-      uniforms.uAspect = gl.getUniformLocation(program, 'uAspect');
-      uniforms.uZoom = gl.getUniformLocation(program, 'uZoom');
-      uniforms.uPointScale = gl.getUniformLocation(program, 'uPointScale');
+      pointUniforms.aPos = gl.getAttribLocation(pointProgram, 'aPos');
+      pointUniforms.aColor = gl.getAttribLocation(pointProgram, 'aColor');
+      pointUniforms.uAngle = gl.getUniformLocation(pointProgram, 'uAngle');
+      pointUniforms.uAspect = gl.getUniformLocation(pointProgram, 'uAspect');
+      pointUniforms.uZoom = gl.getUniformLocation(pointProgram, 'uZoom');
+      pointUniforms.uPointScale = gl.getUniformLocation(pointProgram, 'uPointScale');
+
+      /* --- 礼物盒 --- */
+      giftProgram = createProgram(giftVertexSrc, giftFragmentSrc);
+      gl.useProgram(giftProgram);
+
+      giftScene = buildGifts();
+      giftBuffers = {
+        position: gl.createBuffer(),
+        color: gl.createBuffer(),
+        uv: gl.createBuffer()
+      };
+      gl.bindBuffer(gl.ARRAY_BUFFER, giftBuffers.position);
+      gl.bufferData(gl.ARRAY_BUFFER, giftScene.positions, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, giftBuffers.color);
+      gl.bufferData(gl.ARRAY_BUFFER, giftScene.colors, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, giftBuffers.uv);
+      gl.bufferData(gl.ARRAY_BUFFER, giftScene.uvs, gl.STATIC_DRAW);
+
+      giftUniforms.aPos = gl.getAttribLocation(giftProgram, 'aPos');
+      giftUniforms.aColor = gl.getAttribLocation(giftProgram, 'aColor');
+      giftUniforms.aUv = gl.getAttribLocation(giftProgram, 'aUv');
+      giftUniforms.uAngle = gl.getUniformLocation(giftProgram, 'uAngle');
+      giftUniforms.uAspect = gl.getUniformLocation(giftProgram, 'uAspect');
+      giftUniforms.uZoom = gl.getUniformLocation(giftProgram, 'uZoom');
+      giftUniforms.uRibbon = gl.getUniformLocation(giftProgram, 'uRibbon');
+      gl.uniform3f(giftUniforms.uRibbon, 1.0, 0.84, 0.35);
+
+      /* --- 挂绳 --- */
+      lineProgram = createProgram(lineVertexSrc, lineFragmentSrc);
+      gl.useProgram(lineProgram);
+
+      lineBuffers = {
+        position: gl.createBuffer(),
+        color: gl.createBuffer()
+      };
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffers.position);
+      gl.bufferData(gl.ARRAY_BUFFER, giftScene.linePositions, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBuffers.color);
+      gl.bufferData(gl.ARRAY_BUFFER, giftScene.lineColors, gl.STATIC_DRAW);
+
+      lineUniforms.aPos = gl.getAttribLocation(lineProgram, 'aPos');
+      lineUniforms.aColor = gl.getAttribLocation(lineProgram, 'aColor');
+      lineUniforms.uAngle = gl.getUniformLocation(lineProgram, 'uAngle');
+      lineUniforms.uAspect = gl.getUniformLocation(lineProgram, 'uAspect');
+      lineUniforms.uZoom = gl.getUniformLocation(lineProgram, 'uZoom');
+      lineUniforms.uAlpha = gl.getUniformLocation(lineProgram, 'uAlpha');
+      gl.uniform1f(lineUniforms.uAlpha, 0.34);
 
       gl.enable(gl.DEPTH_TEST);
       gl.depthFunc(gl.LEQUAL);
@@ -318,7 +548,9 @@
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.clearColor(0, 0, 0, 1);
     } catch (err) {
-      program = null;
+      pointProgram = null;
+      giftProgram = null;
+      lineProgram = null;
       if (window.console) console.error(err);
     }
   }
@@ -435,11 +667,21 @@
     var aspect = w / h;
     var zoom = Math.min(1, Math.max(0.7, aspect / 1.35));
 
-    if (gl && program) {
+    if (gl && pointProgram) {
       gl.viewport(0, 0, glCanvas.width, glCanvas.height);
-      gl.uniform1f(uniforms.uAspect, aspect);
-      gl.uniform1f(uniforms.uZoom, zoom);
-      gl.uniform1f(uniforms.uPointScale, (h / 900) * dpr);
+
+      gl.useProgram(pointProgram);
+      gl.uniform1f(pointUniforms.uAspect, aspect);
+      gl.uniform1f(pointUniforms.uZoom, zoom);
+      gl.uniform1f(pointUniforms.uPointScale, (h / 900) * dpr);
+
+      gl.useProgram(giftProgram);
+      gl.uniform1f(giftUniforms.uAspect, aspect);
+      gl.uniform1f(giftUniforms.uZoom, zoom);
+
+      gl.useProgram(lineProgram);
+      gl.uniform1f(lineUniforms.uAspect, aspect);
+      gl.uniform1f(lineUniforms.uZoom, zoom);
     }
 
     initSnow();
@@ -449,16 +691,33 @@
   var lastTime = 0;
 
   function renderGL() {
-    if (!gl || !program) return;
+    if (!gl || !pointProgram) return;
 
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(program);
 
-    bindAttrib(buffers.position, uniforms.aPos, 3);
-    bindAttrib(buffers.color, uniforms.aColor, 3);
+    /* 树、地面、星点、爱心 */
+    gl.useProgram(pointProgram);
+    bindAttrib(pointBuffers.position, pointUniforms.aPos, 3);
+    bindAttrib(pointBuffers.color, pointUniforms.aColor, 3);
+    gl.uniform1f(pointUniforms.uAngle, angle);
+    gl.drawArrays(gl.POINTS, 0, pointScene.count);
 
-    gl.uniform1f(uniforms.uAngle, angle);
-    gl.drawArrays(gl.POINTS, 0, scene.count);
+    /* 礼物盒 */
+    if (giftProgram && giftScene.vertexCount > 0) {
+      gl.useProgram(giftProgram);
+      bindAttrib(giftBuffers.position, giftUniforms.aPos, 3);
+      bindAttrib(giftBuffers.color, giftUniforms.aColor, 3);
+      bindAttrib(giftBuffers.uv, giftUniforms.aUv, 2);
+      gl.uniform1f(giftUniforms.uAngle, angle);
+      gl.drawArrays(gl.TRIANGLES, 0, giftScene.vertexCount);
+
+      /* 挂绳 */
+      gl.useProgram(lineProgram);
+      bindAttrib(lineBuffers.position, lineUniforms.aPos, 3);
+      bindAttrib(lineBuffers.color, lineUniforms.aColor, 3);
+      gl.uniform1f(lineUniforms.uAngle, angle);
+      gl.drawArrays(gl.LINES, 0, giftScene.lineVertexCount);
+    }
   }
 
   function frame(now) {

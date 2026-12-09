@@ -195,15 +195,6 @@
     x = clamp(x, 0, 1);
     return 1 - Math.pow(1 - x, 3);
   }
-  function heartPulse(t) {
-    var period = 1.55;
-    var p = ((t % period) + period) % period / period;
-    function bump(x, c, w) {
-      var d = (x - c) / w;
-      return Math.exp(-d * d);
-    }
-    return bump(p, 0.10, 0.045) + 0.62 * bump(p, 0.23, 0.05);
-  }
 
   /* ================== 生成场景点 ================== */
   function buildScene() {
@@ -658,9 +649,8 @@
     var appear = smoothstep(t / 0.9);
     var auraAlpha = appear * (1 - smoothstep((t - T_REVEAL) / 1.8));
     var heartAlpha = appear * (1 - smoothstep((t - T_REVEAL) / 1.2));
-    var beat = 1 + 0.06 * heartPulse(t) * (1 - smoothstep((t - T_REVEAL) / 0.8));
     var release = smoothstep((t - T_REVEAL) / 1.1);
-    var heartScale = beat + 0.10 * release;
+    var heartScale = 1 + 0.10 * release;
 
     /* 稀疏星点，填补开场夜空 */
     var starFade = smoothstep(t / 1.2) * (1 - smoothstep((t - (T_REVEAL + 1.4)) / 1.6));
@@ -679,8 +669,7 @@
 
     /* 爱心背后的光晕 */
     if (auraAlpha > 0.001) {
-      var pulse = 1 + 0.10 * heartPulse(t);
-      var R = heartW * 0.85 * pulse;
+      var R = heartW * 0.85;
       var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 2.2);
       g.addColorStop(0, 'rgba(255,175,215,' + (0.34 * auraAlpha).toFixed(3) + ')');
       g.addColorStop(0.45, 'rgba(255,110,185,' + (0.12 * auraAlpha).toFixed(3) + ')');
@@ -691,22 +680,34 @@
       ctx.globalCompositeOperation = 'source-over';
     }
 
-    /* 有光泽的粉色爱心 */
+    /* 立体的粉色爱心（静止） */
     if (heartAlpha > 0.001) {
-      var bob = Math.sin(t * 1.6) * heartH * 0.012;
       ctx.save();
-      ctx.translate(cx, cy + bob);
+      ctx.translate(cx, cy);
       ctx.scale(heartScale, heartScale);
       ctx.globalAlpha = heartAlpha;
 
+      /* 厚度：右下偏移的暗色心 */
+      ctx.save();
+      ctx.translate(heartW * 0.016, heartH * 0.020);
       heartPath(ctx, heartW, heartH);
-      ctx.shadowColor = 'rgba(255,75,160,0.90)';
-      ctx.shadowBlur = heartW * 0.10;
-      var base = ctx.createLinearGradient(0, -heartH * 0.46, 0, heartH * 0.40);
-      base.addColorStop(0, '#ffe2f0');
-      base.addColorStop(0.28, '#ff9fca');
-      base.addColorStop(0.62, '#ff5aa2');
-      base.addColorStop(1, '#cf1d68');
+      ctx.fillStyle = '#8c0f44';
+      ctx.fill();
+      ctx.restore();
+
+      /* 主体：左上受光的径向渐变 */
+      heartPath(ctx, heartW, heartH);
+      ctx.shadowColor = 'rgba(255,70,155,0.85)';
+      ctx.shadowBlur = heartW * 0.09;
+      var base = ctx.createRadialGradient(
+        -heartW * 0.16, -heartH * 0.20, heartW * 0.02,
+        -heartW * 0.06, -heartH * 0.08, heartW * 0.64
+      );
+      base.addColorStop(0, '#fff4fa');
+      base.addColorStop(0.20, '#ffd3e8');
+      base.addColorStop(0.52, '#ff7fb9');
+      base.addColorStop(0.82, '#ef3a86');
+      base.addColorStop(1, '#b31559');
       ctx.fillStyle = base;
       ctx.fill();
       ctx.shadowBlur = 0;
@@ -715,33 +716,63 @@
       heartPath(ctx, heartW, heartH);
       ctx.clip();
 
-      var hi = ctx.createRadialGradient(-heartW * 0.18, -heartH * 0.26, 0, -heartW * 0.18, -heartH * 0.26, heartW * 0.50);
-      hi.addColorStop(0, 'rgba(255,255,255,0.65)');
-      hi.addColorStop(0.45, 'rgba(255,225,240,0.18)');
-      hi.addColorStop(1, 'rgba(255,225,240,0)');
-      ctx.fillStyle = hi;
-      ctx.fillRect(-heartW * 0.6, -heartH * 0.6, heartW * 1.2, heartH * 1.2);
+      /* 左上柔光 */
+      var light = ctx.createRadialGradient(
+        -heartW * 0.22, -heartH * 0.28, 0,
+        -heartW * 0.22, -heartH * 0.28, heartW * 0.62
+      );
+      light.addColorStop(0, 'rgba(255,255,255,0.50)');
+      light.addColorStop(0.42, 'rgba(255,240,248,0.14)');
+      light.addColorStop(1, 'rgba(255,240,248,0)');
+      ctx.fillStyle = light;
+      ctx.fillRect(-heartW * 0.65, -heartH * 0.65, heartW * 1.3, heartH * 1.3);
 
-      var sh = ctx.createRadialGradient(0, heartH * 0.34, 0, 0, heartH * 0.34, heartW * 0.55);
-      sh.addColorStop(0, 'rgba(110,0,45,0.30)');
-      sh.addColorStop(1, 'rgba(110,0,45,0)');
-      ctx.fillStyle = sh;
-      ctx.fillRect(-heartW * 0.6, -heartH * 0.6, heartW * 1.2, heartH * 1.2);
+      /* 右下暗部 */
+      var dark = ctx.createRadialGradient(
+        heartW * 0.18, heartH * 0.30, 0,
+        heartW * 0.18, heartH * 0.30, heartW * 0.66
+      );
+      dark.addColorStop(0, 'rgba(90,0,38,0.42)');
+      dark.addColorStop(0.55, 'rgba(120,0,50,0.16)');
+      dark.addColorStop(1, 'rgba(120,0,50,0)');
+      ctx.fillStyle = dark;
+      ctx.fillRect(-heartW * 0.65, -heartH * 0.65, heartW * 1.3, heartH * 1.3);
+
+      /* 镜面高光 */
+      ctx.save();
+      ctx.translate(-heartW * 0.21, -heartH * 0.29);
+      ctx.rotate(-0.55);
+      ctx.scale(1, 0.58);
+      var spec = ctx.createRadialGradient(0, 0, 0, 0, 0, heartW * 0.19);
+      spec.addColorStop(0, 'rgba(255,255,255,0.90)');
+      spec.addColorStop(0.35, 'rgba(255,255,255,0.42)');
+      spec.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = spec;
+      ctx.beginPath();
+      ctx.arc(0, 0, heartW * 0.19, 0, TAU);
+      ctx.fill();
+      ctx.restore();
 
       ctx.save();
-      ctx.translate(-heartW * 0.20, -heartH * 0.27);
+      ctx.translate(-heartW * 0.24, -heartH * 0.31);
       ctx.rotate(-0.55);
-      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
       ctx.beginPath();
-      ctx.ellipse(0, 0, heartW * 0.11, heartH * 0.055, 0, 0, TAU);
+      ctx.ellipse(0, 0, heartW * 0.045, heartH * 0.022, 0, 0, TAU);
       ctx.fill();
       ctx.restore();
 
       ctx.restore();
 
+      /* 边缘光 */
+      var rim = ctx.createLinearGradient(-heartW * 0.4, -heartH * 0.45, heartW * 0.4, heartH * 0.4);
+      rim.addColorStop(0, 'rgba(255,252,255,0.95)');
+      rim.addColorStop(0.35, 'rgba(255,210,232,0.55)');
+      rim.addColorStop(0.7, 'rgba(220,60,130,0.35)');
+      rim.addColorStop(1, 'rgba(120,0,50,0.35)');
       heartPath(ctx, heartW, heartH);
-      ctx.strokeStyle = 'rgba(255,235,246,0.55)';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = rim;
+      ctx.lineWidth = 2.2;
       ctx.stroke();
 
       ctx.restore();

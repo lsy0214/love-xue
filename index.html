@@ -84,9 +84,9 @@
 
   /* ================== 开场动画时间轴（秒） ================== */
   var T_REVEAL     = 2.2;   // 爱心开始升空、圣诞树开始生长
-  var T_REVEAL_END = 4.7;   // 树完全长成
-  var T_TEXT       = 5.3;   // 文字出现
-  var T_SNOW       = 3.9;   // 雪花淡入
+  var T_REVEAL_END = 6.6;   // 树完全长成（放慢）
+  var T_TEXT       = 6.9;   // 文字出现
+  var T_SNOW       = 5.8;   // 雪花淡入
 
   var HEART_CENTER_Y = 12.55; // 树顶爱心的中心高度
 
@@ -244,22 +244,27 @@
     'uniform float uAspect;',
     'uniform float uZoom;',
     'uniform float uPointScale;',
-    'uniform float uReveal;',
+    'uniform float uRevealT;',
     'uniform float uHeartReveal;',
     'uniform float uHeartScale;',
-    'uniform float uOpacity;',
     'uniform float uHeartOpacity;',
     'varying vec3 vColor;',
     'varying float vAlpha;',
     'void main() {',
     '  vec3 pivot = vec3(0.0, 6.0, 0.0);',
-    '  vec3 grown = pivot + (aPos - pivot) * uReveal;',
+    '  float hf = clamp((aPos.y + 0.3) / 13.0, 0.0, 1.0);',
+    '  float ang = atan(aPos.z, aPos.x);',
+    '  float delay = hf * 0.55 + (ang / 6.2831853 + 0.5) * 0.20;',
+    '  float localT = clamp((uRevealT - delay) / 0.25, 0.0, 1.0);',
+    '  float grow = localT * localT * (3.0 - 2.0 * localT);',
+    '  float growAlpha = smoothstep(0.0, 0.45, localT);',
+    '  vec3 staged = pivot + (aPos - pivot) * grow;',
     '  vec3 heartCenter = vec3(0.0, 12.55, 0.0);',
     '  vec3 introHeart = pivot + (aPos - heartCenter) * uHeartScale;',
-    '  float heartMix = aType * (1.0 - uHeartReveal);',
-    '  vec3 p = mix(grown, introHeart, heartMix);',
+    '  vec3 heartPos = mix(introHeart, aPos, uHeartReveal);',
+    '  vec3 p = mix(staged, heartPos, aType);',
     '  vColor = aColor;',
-    '  vAlpha = mix(uOpacity, uHeartOpacity, aType);',
+    '  vAlpha = mix(growAlpha, uHeartOpacity, aType);',
     '  if (vAlpha < 0.005) {',
     '    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);',
     '    gl_PointSize = 0.0;',
@@ -351,10 +356,9 @@
       pointUniforms.uAspect = gl.getUniformLocation(pointProgram, 'uAspect');
       pointUniforms.uZoom = gl.getUniformLocation(pointProgram, 'uZoom');
       pointUniforms.uPointScale = gl.getUniformLocation(pointProgram, 'uPointScale');
-      pointUniforms.uReveal = gl.getUniformLocation(pointProgram, 'uReveal');
+      pointUniforms.uRevealT = gl.getUniformLocation(pointProgram, 'uRevealT');
       pointUniforms.uHeartReveal = gl.getUniformLocation(pointProgram, 'uHeartReveal');
       pointUniforms.uHeartScale = gl.getUniformLocation(pointProgram, 'uHeartScale');
-      pointUniforms.uOpacity = gl.getUniformLocation(pointProgram, 'uOpacity');
       pointUniforms.uHeartOpacity = gl.getUniformLocation(pointProgram, 'uHeartOpacity');
 
       gl.enable(gl.DEPTH_TEST);
@@ -469,7 +473,7 @@
     var ctx = snowCtx;
 
     var appear = smoothstep(t / 0.9);
-    var fade = 1 - smoothstep((t - T_REVEAL) / 1.4);
+    var fade = 1 - smoothstep((t - T_REVEAL) / 1.8);
     var pulse = 0.9 + 0.1 * Math.sin(t * 3.1);
     var alpha = appear * fade;
 
@@ -486,10 +490,10 @@
     }
 
     /* 爱心升空、树开始生长时的粉色闪光 */
-    if (t >= T_REVEAL && t < T_REVEAL + 1.5) {
-      var k = clamp((t - T_REVEAL) / 1.5, 0, 1);
-      var R2 = m * (0.06 + 0.55 * k);
-      var a2 = (1 - k) * (1 - k) * 0.55;
+    if (t >= T_REVEAL && t < T_REVEAL + 1.6) {
+      var k = clamp((t - T_REVEAL) / 1.6, 0, 1);
+      var R2 = m * (0.05 + 0.45 * k);
+      var a2 = (1 - k) * (1 - k) * 0.35;
       if (a2 > 0.001) {
         var g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, R2);
         g2.addColorStop(0, 'rgba(255,240,250,' + a2.toFixed(3) + ')');
@@ -559,16 +563,13 @@
   /* ================== 渲染循环 ================== */
   var lastTime = 0;
 
-  function introReveal(t) {
-    return easeOutCubic((t - T_REVEAL) / (T_REVEAL_END - T_REVEAL));
-  }
-
-  function introOpacity(t) {
-    return smoothstep((t - T_REVEAL) / 0.8);
+  function introRevealT(t) {
+    return clamp((t - T_REVEAL) / (T_REVEAL_END - T_REVEAL), 0, 1);
   }
 
   function introHeartReveal(t) {
-    return easeOutCubic((t - T_REVEAL) / 1.7);
+    var x = clamp((t - T_REVEAL) / 4.2, 0, 1);
+    return x * x * (3 - 2 * x);
   }
 
   function introHeartScale(t) {
@@ -581,7 +582,7 @@
     return smoothstep(t / 0.9);
   }
 
-  function renderGL(reveal, opacity, heartReveal, heartScale, heartOpacity) {
+  function renderGL(revealT, heartReveal, heartScale, heartOpacity) {
     if (!gl || !pointProgram) return;
 
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -590,8 +591,7 @@
     bindAttrib(pointBuffers.color, pointUniforms.aColor, 3);
     bindAttrib(pointBuffers.type, pointUniforms.aType, 1);
     gl.uniform1f(pointUniforms.uAngle, angle);
-    gl.uniform1f(pointUniforms.uReveal, reveal);
-    gl.uniform1f(pointUniforms.uOpacity, opacity);
+    gl.uniform1f(pointUniforms.uRevealT, revealT);
     gl.uniform1f(pointUniforms.uHeartReveal, heartReveal);
     gl.uniform1f(pointUniforms.uHeartScale, heartScale);
     gl.uniform1f(pointUniforms.uHeartOpacity, heartOpacity);
@@ -617,8 +617,7 @@
     updateSnow(snowDt);
 
     renderGL(
-      introReveal(introElapsed),
-      introOpacity(introElapsed),
+      introRevealT(introElapsed),
       introHeartReveal(introElapsed),
       introHeartScale(introElapsed),
       introHeartOpacity(introElapsed)

@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="Watch a pink particle heart grow into a Christmas tree. Love Xiaoxue Forever.">
+<meta name="description" content="Watch a pink particle Christmas tree grow. Love Xiaoxue Forever.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Love Xiaoxue Forever">
-<meta property="og:description" content="Watch a pink particle heart grow into a Christmas tree.">
+<meta property="og:description" content="Watch a pink particle Christmas tree grow layer by layer.">
 <meta property="og:url" content="https://lsy0214.github.io/love-xue/">
 <meta property="og:image" content="https://lsy0214.github.io/love-xue/share.jpg">
 <meta property="og:image:width" content="512">
@@ -170,10 +170,10 @@
   var SPIN_SPEED = 0.0045 * 60; // 原版每帧 0.0045 rad @60fps
 
   /* ================== 开场动画时间轴（秒） ================== */
-  var T_REVEAL     = 2.2;   // 爱心开始升空、圣诞树开始生长
-  var T_REVEAL_END = 6.6;   // 树完全长成（放慢）
-  var T_TEXT       = 6.9;   // 文字出现
-  var T_SNOW       = 5.8;   // 雪花淡入
+  var T_REVEAL     = 0.3;   // 圣诞树开始生长
+  var T_REVEAL_END = 4.7;   // 树完全长成
+  var T_TEXT       = 5.0;   // 文字出现
+  var T_SNOW       = 3.9;   // 雪花淡入
 
   var HEART_CENTER_Y = 12.7; // 树顶爱心的中心高度
 
@@ -326,7 +326,7 @@
       var wx = (px / 16) * 0.72 + rand(-0.006, 0.006);
       var wy = heartCenterY + ((py + 2.6) / 14.4) * 0.70 + rand(-0.006, 0.006);
       var wz = rand(-0.12, 0.12);
-      push(wx, wy, wz, cr, cg, cb, 1);
+      push(wx, wy, wz, cr, cg, cb, 0);
       made++;
     }
 
@@ -340,7 +340,7 @@
 
       var rwx = (rpx / 16) * 0.72 + rand(-0.004, 0.004);
       var rwy = heartCenterY + ((rpy + 2.6) / 14.4) * 0.70 + rand(-0.004, 0.004);
-      push(rwx, rwy, rand(-0.10, 0.10), 255, randInt(238, 255), randInt(242, 255), 1);
+      push(rwx, rwy, rand(-0.10, 0.10), 255, randInt(238, 255), randInt(242, 255), 0);
     }
 
     return {
@@ -584,266 +584,13 @@
     }
   }
 
-  /* ================== 开场爱心光晕 ================== */
+  /* ================== 开场状态 ================== */
   var introElapsed = 0;
   var noGL = false;
-
-  var heartSparkles = [];
-  var heartBurst = [];
-  var introStars = [];
-  (function initIntroDecor() {
-    for (var i = 0; i < 26; i++) {
-      heartSparkles.push({
-        ang: rand(0, TAU),
-        rad: rand(0.9, 1.45),
-        phase: rand(0, TAU),
-        speed: rand(0.12, 0.35),
-        size: rand(0.7, 2.0)
-      });
-    }
-    for (var b = 0; b < 80; b++) {
-      heartBurst.push({
-        ang: rand(0, TAU),
-        speed: rand(0.15, 0.55),
-        life: rand(0.8, 1.7),
-        delay: rand(0, 0.25),
-        size: rand(0.8, 2.4),
-        g: rand(0.05, 0.18),
-        hue: Math.floor(Math.random() * 3)
-      });
-    }
-    for (var j = 0; j < 48; j++) {
-      introStars.push({
-        x: Math.random(),
-        y: Math.random(),
-        phase: rand(0, TAU),
-        size: rand(0.5, 1.6),
-        speed: rand(0.5, 1.4)
-      });
-    }
-  }());
-
-  function heartPath(ctx, w, h) {
-    ctx.beginPath();
-    ctx.moveTo(0, h * 0.40);
-    ctx.bezierCurveTo(-w * 0.18, h * 0.18, -w * 0.50, h * 0.03, -w * 0.50, -h * 0.16);
-    ctx.bezierCurveTo(-w * 0.50, -h * 0.36, -w * 0.38, -h * 0.46, -w * 0.22, -h * 0.46);
-    ctx.bezierCurveTo(-w * 0.08, -h * 0.46, -w * 0.02, -h * 0.40, 0, -h * 0.30);
-    ctx.bezierCurveTo(w * 0.02, -h * 0.40, w * 0.08, -h * 0.46, w * 0.22, -h * 0.46);
-    ctx.bezierCurveTo(w * 0.38, -h * 0.46, w * 0.50, -h * 0.36, w * 0.50, -h * 0.16);
-    ctx.bezierCurveTo(w * 0.50, h * 0.03, w * 0.18, h * 0.18, 0, h * 0.40);
-    ctx.closePath();
-  }
-
-  function drawHeartAura() {
-    var t = introElapsed;
-    if (t > T_REVEAL + 2.0) return;
-
-    var w = view.w, h = view.h, m = Math.min(w, h);
-    var cx = w / 2;
-    var cy = h * 0.507;
-    var ctx = snowCtx;
-    var heartW = (w < h) ? w * 0.62 : m * 0.34;
-    var heartH = heartW * 0.95;
-
-    var appear = smoothstep(t / 0.9);
-    var auraAlpha = appear * (1 - smoothstep((t - T_REVEAL) / 1.8));
-    var heartAlpha = appear * (1 - smoothstep((t - T_REVEAL) / 1.2));
-    var release = smoothstep((t - T_REVEAL) / 1.1);
-    var heartScale = 1 + 0.10 * release;
-
-    /* 稀疏星点，填补开场夜空 */
-    var starFade = smoothstep(t / 1.2) * (1 - smoothstep((t - (T_REVEAL + 1.4)) / 1.6));
-    if (starFade > 0.001) {
-      ctx.globalCompositeOperation = 'lighter';
-      for (var s = 0; s < introStars.length; s++) {
-        var st = introStars[s];
-        var tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * st.speed + st.phase));
-        ctx.fillStyle = 'rgba(255,225,240,' + (0.32 * starFade * tw).toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.arc(st.x * w, st.y * h, st.size, 0, TAU);
-        ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
-    /* 爱心背后的光晕 */
-    if (auraAlpha > 0.001) {
-      var R = heartW * 0.85;
-      var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 2.2);
-      g.addColorStop(0, 'rgba(255,175,215,' + (0.34 * auraAlpha).toFixed(3) + ')');
-      g.addColorStop(0.45, 'rgba(255,110,185,' + (0.12 * auraAlpha).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,110,185,0)');
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = g;
-      ctx.fillRect(cx - R * 2.4, cy - R * 2.4, R * 4.8, R * 4.8);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
-    /* 立体的粉色爱心（静止） */
-    if (heartAlpha > 0.001) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.scale(heartScale, heartScale);
-      ctx.globalAlpha = heartAlpha;
-
-      /* 厚度：右下偏移的暗色心 */
-      ctx.save();
-      ctx.translate(heartW * 0.016, heartH * 0.020);
-      heartPath(ctx, heartW, heartH);
-      ctx.fillStyle = '#8c0f44';
-      ctx.fill();
-      ctx.restore();
-
-      /* 主体：左上受光的径向渐变 */
-      heartPath(ctx, heartW, heartH);
-      ctx.shadowColor = 'rgba(255,70,155,0.85)';
-      ctx.shadowBlur = heartW * 0.09;
-      var base = ctx.createRadialGradient(
-        -heartW * 0.16, -heartH * 0.20, heartW * 0.02,
-        -heartW * 0.06, -heartH * 0.08, heartW * 0.64
-      );
-      base.addColorStop(0, '#fff4fa');
-      base.addColorStop(0.20, '#ffd3e8');
-      base.addColorStop(0.52, '#ff7fb9');
-      base.addColorStop(0.82, '#ef3a86');
-      base.addColorStop(1, '#b31559');
-      ctx.fillStyle = base;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-
-      ctx.save();
-      heartPath(ctx, heartW, heartH);
-      ctx.clip();
-
-      /* 左上柔光 */
-      var light = ctx.createRadialGradient(
-        -heartW * 0.22, -heartH * 0.28, 0,
-        -heartW * 0.22, -heartH * 0.28, heartW * 0.62
-      );
-      light.addColorStop(0, 'rgba(255,255,255,0.50)');
-      light.addColorStop(0.42, 'rgba(255,240,248,0.14)');
-      light.addColorStop(1, 'rgba(255,240,248,0)');
-      ctx.fillStyle = light;
-      ctx.fillRect(-heartW * 0.65, -heartH * 0.65, heartW * 1.3, heartH * 1.3);
-
-      /* 右下暗部 */
-      var dark = ctx.createRadialGradient(
-        heartW * 0.18, heartH * 0.30, 0,
-        heartW * 0.18, heartH * 0.30, heartW * 0.66
-      );
-      dark.addColorStop(0, 'rgba(90,0,38,0.42)');
-      dark.addColorStop(0.55, 'rgba(120,0,50,0.16)');
-      dark.addColorStop(1, 'rgba(120,0,50,0)');
-      ctx.fillStyle = dark;
-      ctx.fillRect(-heartW * 0.65, -heartH * 0.65, heartW * 1.3, heartH * 1.3);
-
-      /* 镜面高光 */
-      ctx.save();
-      ctx.translate(-heartW * 0.21, -heartH * 0.29);
-      ctx.rotate(-0.55);
-      ctx.scale(1, 0.58);
-      var spec = ctx.createRadialGradient(0, 0, 0, 0, 0, heartW * 0.19);
-      spec.addColorStop(0, 'rgba(255,255,255,0.90)');
-      spec.addColorStop(0.35, 'rgba(255,255,255,0.42)');
-      spec.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = spec;
-      ctx.beginPath();
-      ctx.arc(0, 0, heartW * 0.19, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      ctx.translate(-heartW * 0.24, -heartH * 0.31);
-      ctx.rotate(-0.55);
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, heartW * 0.045, heartH * 0.022, 0, 0, TAU);
-      ctx.fill();
-      ctx.restore();
-
-      ctx.restore();
-
-      /* 边缘光 */
-      var rim = ctx.createLinearGradient(-heartW * 0.4, -heartH * 0.45, heartW * 0.4, heartH * 0.4);
-      rim.addColorStop(0, 'rgba(255,252,255,0.95)');
-      rim.addColorStop(0.35, 'rgba(255,210,232,0.55)');
-      rim.addColorStop(0.7, 'rgba(220,60,130,0.35)');
-      rim.addColorStop(1, 'rgba(120,0,50,0.35)');
-      heartPath(ctx, heartW, heartH);
-      ctx.strokeStyle = rim;
-      ctx.lineWidth = 2.2;
-      ctx.stroke();
-
-      ctx.restore();
-    }
-
-    /* 爱心周围的微小光点 */
-    if (auraAlpha > 0.001) {
-      ctx.globalCompositeOperation = 'lighter';
-      for (var k = 0; k < heartSparkles.length; k++) {
-        var sp = heartSparkles[k];
-        var sa = sp.ang + t * sp.speed;
-        var sx = cx + Math.cos(sa) * heartW * sp.rad * 0.85;
-        var sy = cy + Math.sin(sa) * heartW * sp.rad * 0.75;
-        var tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.8 + sp.phase));
-        ctx.fillStyle = 'rgba(255,235,248,' + (0.55 * auraAlpha * tw).toFixed(3) + ')';
-        ctx.beginPath();
-        ctx.arc(sx, sy, sp.size, 0, TAU);
-        ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
-    /* 爱心化开、树开始生长时的粉色闪光 */
-    if (t >= T_REVEAL && t < T_REVEAL + 1.6) {
-      var kk = clamp((t - T_REVEAL) / 1.6, 0, 1);
-      var R2 = m * (0.05 + 0.45 * kk);
-      var a2 = (1 - kk) * (1 - kk) * 0.35;
-      if (a2 > 0.001) {
-        var g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, R2);
-        g2.addColorStop(0, 'rgba(255,240,250,' + a2.toFixed(3) + ')');
-        g2.addColorStop(0.5, 'rgba(255,170,215,' + (a2 * 0.5).toFixed(3) + ')');
-        g2.addColorStop(1, 'rgba(255,140,200,0)');
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = g2;
-        ctx.fillRect(cx - R2, cy - R2, R2 * 2, R2 * 2);
-        ctx.globalCompositeOperation = 'source-over';
-      }
-    }
-
-    /* 爱心散开的粒子 */
-    if (t >= T_REVEAL) {
-      ctx.globalCompositeOperation = 'lighter';
-      for (var bi = 0; bi < heartBurst.length; bi++) {
-        var p = heartBurst[bi];
-        var age = t - T_REVEAL - p.delay;
-        if (age <= 0 || age > p.life) continue;
-        var bk = age / p.life;
-        var dist = p.speed * heartW * age;
-        var px = cx + Math.cos(p.ang) * dist;
-        var py = cy + Math.sin(p.ang) * dist * 0.9 + 0.5 * p.g * heartW * age * age;
-        var pa = (1 - bk) * 0.9;
-        var ps = Math.max(0.5, p.size * (1 - 0.5 * bk));
-        if (p.hue === 0) {
-          ctx.fillStyle = 'rgba(255,150,200,' + pa.toFixed(3) + ')';
-        } else if (p.hue === 1) {
-          ctx.fillStyle = 'rgba(255,225,242,' + pa.toFixed(3) + ')';
-        } else {
-          ctx.fillStyle = 'rgba(255,200,170,' + pa.toFixed(3) + ')';
-        }
-        ctx.beginPath();
-        ctx.arc(px, py, ps, 0, TAU);
-        ctx.fill();
-      }
-      ctx.globalCompositeOperation = 'source-over';
-    }
-  }
 
   function drawOverlay() {
     snowCtx.clearRect(0, 0, view.w, view.h);
     drawSnow();
-    drawHeartAura();
   }
 
   /* ================== 文字出现 ================== */
@@ -927,11 +674,6 @@
     return clamp((t - T_REVEAL) / (T_REVEAL_END - T_REVEAL), 0, 1);
   }
 
-  function introHeartOpacity(t) {
-    // 树顶粒子爱心在树长成后段淡入
-    return smoothstep((t - 5.0) / 1.4);
-  }
-
   function renderGL(revealT, heartReveal, heartScale, heartOpacity) {
     if (!gl || !pointProgram) return;
 
@@ -971,7 +713,7 @@
       introRevealT(introElapsed),
       1.0,
       1.0,
-      introHeartOpacity(introElapsed)
+      1.0
     );
     drawOverlay();
     updateText();

@@ -4,10 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
-<meta name="description" content="A pink particle Christmas tree growing from a heart. Love Xiaoxue Forever.">
+<meta name="description" content="Watch a pink particle heart grow into a Christmas tree. Love Xiaoxue Forever.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Love Xiaoxue Forever">
-<meta property="og:description" content="Tap the heart and watch the Christmas tree grow.">
+<meta property="og:description" content="Watch a pink particle heart grow into a Christmas tree.">
 <meta property="og:url" content="https://lsy0214.github.io/love-xue/">
 <meta property="og:image" content="https://lsy0214.github.io/love-xue/share.jpg">
 <meta property="og:image:width" content="512">
@@ -548,17 +548,13 @@
   }
 
   /* ================== 开场爱心光晕 ================== */
-  var INTRO_BASE = 0.9;
-  var introElapsed = INTRO_BASE;
-  var idleElapsed = 0;
-  var started = false;
+  var introElapsed = 0;
   var noGL = false;
 
   function drawHeartAura() {
     var t = introElapsed;
     if (t > T_REVEAL + 1.6) return;
 
-    var pulseTime = started ? t : (INTRO_BASE + idleElapsed);
     var w = view.w, h = view.h, m = Math.min(w, h);
     var cx = w / 2;
     var cy = h * 0.507;
@@ -566,7 +562,7 @@
 
     var appear = smoothstep(t / 0.9);
     var fade = 1 - smoothstep((t - T_REVEAL) / 1.8);
-    var pulse = 0.9 + 0.1 * Math.sin(pulseTime * 3.1);
+    var pulse = 0.9 + 0.1 * Math.sin(t * 3.1);
     var alpha = appear * fade;
 
     if (alpha > 0.001) {
@@ -578,21 +574,6 @@
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = g;
       ctx.fillRect(cx - R * 2.4, cy - R * 2.4, R * 4.8, R * 4.8);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-
-    /* 轻触提示：爱心外的扩散光环 */
-    if (!started) {
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineWidth = 1.2;
-      for (var k = 0; k < 3; k++) {
-        var ph = (pulseTime * 0.32 + k / 3) % 1;
-        var rr = m * 0.15 + ph * m * 0.15;
-        ctx.beginPath();
-        ctx.arc(cx, cy, rr, 0, TAU);
-        ctx.strokeStyle = 'rgba(255,190,225,' + (0.20 * (1 - ph)).toFixed(3) + ')';
-        ctx.stroke();
-      }
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -622,7 +603,6 @@
 
   /* ================== 文字出现 ================== */
   var msgEl = document.getElementById('msg');
-  var stageEl = document.getElementById('stage');
   var replayEl = document.getElementById('replay');
   var fallbackEl = document.getElementById('fallback');
 
@@ -637,16 +617,8 @@
     msgEl.style.transform = 'translate(-50%, ' + ((1 - e) * 16).toFixed(1) + 'px)';
   }
 
-  function startIntro() {
-    if (started) return;
-    started = true;
-    introElapsed = INTRO_BASE;
-    stageEl.style.cursor = 'default';
-  }
-
   function resetIntro() {
-    started = true;
-    introElapsed = INTRO_BASE;
+    introElapsed = 0;
     angle = 0;
     replayEl.style.opacity = '0';
     replayEl.style.pointerEvents = 'none';
@@ -661,14 +633,6 @@
     replayEl.style.pointerEvents = p > 0.05 ? 'auto' : 'none';
   }
 
-  stageEl.addEventListener('pointerdown', startIntro);
-  stageEl.addEventListener('touchstart', startIntro, { passive: true });
-  window.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      startIntro();
-    }
-  });
   replayEl.addEventListener('click', function (e) {
     e.stopPropagation();
     resetIntro();
@@ -723,8 +687,8 @@
     return x * x * (3 - 2 * x);
   }
 
-  function introHeartScale(beatTime, introTime) {
-    var beat = 1 + 0.05 * Math.sin(beatTime * 3.1) * (1 - smoothstep((introTime - T_REVEAL) / 0.8));
+  function introHeartScale(t) {
+    var beat = 1 + 0.05 * Math.sin(t * 3.1) * (1 - smoothstep((t - T_REVEAL) / 0.8));
     var base = (view.w < view.h) ? 3.5 : 3.2;
     return base * beat;
   }
@@ -754,15 +718,9 @@
     var rawDt = lastTime ? (t - lastTime) / 1000 : 0.016;
     lastTime = t;
 
-    // 开场按帧推进；点击爱心后才开始时间轴
+    // 自动播放：开场按帧推进，切到后台时暂停而不是跳过
     var step = Math.max(0, Math.min(0.05, rawDt));
-    idleElapsed += step;
-    if (started) {
-      introElapsed += step;
-    } else {
-      introElapsed = INTRO_BASE;
-    }
-    var beatClock = started ? introElapsed : (INTRO_BASE + idleElapsed);
+    introElapsed += step;
 
     // 开场时爱心慢速旋转，树长成后恢复原速
     var spinRamp = 0.25 + 0.75 * smoothstep((introElapsed - T_REVEAL) / 1.5);
@@ -777,7 +735,7 @@
     renderGL(
       introRevealT(introElapsed),
       introHeartReveal(introElapsed),
-      introHeartScale(beatClock, introElapsed),
+      introHeartScale(introElapsed),
       introHeartOpacity(introElapsed)
     );
     drawOverlay();
@@ -789,7 +747,6 @@
 
   if (!pointProgram) {
     noGL = true;
-    started = true;
     introElapsed = T_TEXT + 2;
     fallbackEl.style.display = 'block';
   }

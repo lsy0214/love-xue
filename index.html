@@ -163,7 +163,7 @@
   var TREE_POINTS   = 50000;
   var GROUND_POINTS = 4000;
   var STAR_POINTS   = 1200;
-  var HEART_POINTS  = 1800;
+  var HEART_POINTS  = 3600;
   var SNOW2D_POINTS = 10;
   var TREE_HEIGHT   = 12.0;
 
@@ -175,7 +175,7 @@
   var T_TEXT       = 6.9;   // 文字出现
   var T_SNOW       = 5.8;   // 雪花淡入
 
-  var HEART_CENTER_Y = 12.55; // 树顶爱心的中心高度
+  var HEART_CENTER_Y = 12.7; // 树顶爱心的中心高度
 
   /* ================== 工具函数 ================== */
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -194,6 +194,15 @@
   function easeOutCubic(x) {
     x = clamp(x, 0, 1);
     return 1 - Math.pow(1 - x, 3);
+  }
+  function heartPulse(t) {
+    var period = 1.55;
+    var p = ((t % period) + period) % period / period;
+    function bump(x, c, w) {
+      var d = (x - c) / w;
+      return Math.exp(-d * d);
+    }
+    return bump(p, 0.10, 0.045) + 0.62 * bump(p, 0.23, 0.05);
   }
 
   /* ================== 生成场景点 ================== */
@@ -283,27 +292,64 @@
       push(sx, sy, sz, base, base, 255);
     }
 
-    /* ---- 树顶 3D 爱心（开场也用它） ---- */
-    var scale = 0.9;
-    var topY = TREE_HEIGHT + 0.05;
-    var made = 0, guard = 0;
-    while (made < HEART_POINTS && guard < HEART_POINTS * 200) {
-      guard++;
-      var hx = rand(-1.3, 1.3);
-      var hy = rand(-1.4, 1.4);
-      var f = Math.pow(hx * hx + hy * hy - 1.0, 3) - hx * hx * (hy * hy * hy);
-      if (f <= 0.0) {
-        var wx = hx * scale * 0.8;
-        var wy = topY + (hy + 1.0) * scale * 0.5;
-        var wz = rand(-0.18, 0.18);
-
-        var dist = Math.hypot(hx, hy);
-        var factor = Math.max(0.35, 1.15 - 0.5 * dist);
-        var hg = Math.max(120, Math.min(255, Math.floor(130 * factor + 80)));
-        var hb = Math.max(120, Math.min(255, Math.floor(190 * factor + 70)));
-        push(wx, wy, wz, 255, hg, hb, 1);
-        made++;
+    /* ---- 树顶 3D 爱心（开场也用它）：经典桃心 + 玫瑰色亮边 ---- */
+    var heartCenterY = 12.7;
+    var outline = [];
+    var OUTLINE_N = 256;
+    for (var ho = 0; ho < OUTLINE_N; ho++) {
+      var th = ho / OUTLINE_N * TAU;
+      outline.push([
+        16 * Math.pow(Math.sin(th), 3),
+        13 * Math.cos(th) - 5 * Math.cos(2 * th) - 2 * Math.cos(3 * th) - Math.cos(4 * th)
+      ]);
+    }
+    function insideHeart(px, py) {
+      var inside = false;
+      for (var i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+        var xi = outline[i][0], yi = outline[i][1];
+        var xj = outline[j][0], yj = outline[j][1];
+        if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi) + xi)) {
+          inside = !inside;
+        }
       }
+      return inside;
+    }
+
+    var rimCount = Math.floor(HEART_POINTS * 0.30);
+    var fillCount = HEART_POINTS - rimCount;
+    var made = 0;
+    while (made < fillCount) {
+      var px = rand(-16, 16);
+      var py = rand(-17.5, 12.0);
+      if (!insideHeart(px, py)) continue;
+
+      var du = Math.min(1, Math.sqrt(Math.pow(px / 16, 2) + Math.pow((py + 2.6) / 14.4, 2)));
+      var cr = 255, cg, cb;
+      if (Math.random() < 0.07) {
+        cg = randInt(245, 255);
+        cb = randInt(248, 255);
+      } else {
+        cg = Math.max(90, Math.min(238, Math.round(100 + 130 * (1 - du) + rand(-12, 12))));
+        cb = Math.max(150, Math.min(245, Math.round(160 + 85 * (1 - du) + rand(-10, 10))));
+      }
+      var wx = (px / 16) * 0.72 + rand(-0.006, 0.006);
+      var wy = heartCenterY + ((py + 2.6) / 14.4) * 0.70 + rand(-0.006, 0.006);
+      var wz = rand(-0.12, 0.12);
+      push(wx, wy, wz, cr, cg, cb, 1);
+      made++;
+    }
+
+    for (var hr = 0; hr < rimCount; hr++) {
+      var ht = Math.random() * TAU;
+      var ox = 16 * Math.pow(Math.sin(ht), 3);
+      var oy = 13 * Math.cos(ht) - 5 * Math.cos(2 * ht) - 2 * Math.cos(3 * ht) - Math.cos(4 * ht);
+      var u = rand(0.972, 1.0);
+      var rpx = ox * u;
+      var rpy = -2.6 + (oy + 2.6) * u;
+
+      var rwx = (rpx / 16) * 0.72 + rand(-0.004, 0.004);
+      var rwy = heartCenterY + ((rpy + 2.6) / 14.4) * 0.70 + rand(-0.004, 0.004);
+      push(rwx, rwy, rand(-0.10, 0.10), 255, randInt(238, 255), randInt(242, 255), 1);
     }
 
     return {
@@ -346,7 +392,7 @@
     '  float grow = localT * localT * (3.0 - 2.0 * localT);',
     '  float growAlpha = smoothstep(0.0, 0.45, localT);',
     '  vec3 staged = pivot + (aPos - pivot) * grow;',
-    '  vec3 heartCenter = vec3(0.0, 12.55, 0.0);',
+    '  vec3 heartCenter = vec3(0.0, 12.7, 0.0);',
     '  vec3 introHeart = pivot + (aPos - heartCenter) * uHeartScale;',
     '  vec3 heartPos = mix(introHeart, aPos, uHeartReveal);',
     '  vec3 p = mix(staged, heartPos, aType);',
@@ -551,6 +597,29 @@
   var introElapsed = 0;
   var noGL = false;
 
+  var heartSparkles = [];
+  var introStars = [];
+  (function initIntroDecor() {
+    for (var i = 0; i < 26; i++) {
+      heartSparkles.push({
+        ang: rand(0, TAU),
+        rad: rand(0.9, 1.45),
+        phase: rand(0, TAU),
+        speed: rand(0.12, 0.35),
+        size: rand(0.7, 2.0)
+      });
+    }
+    for (var j = 0; j < 48; j++) {
+      introStars.push({
+        x: Math.random(),
+        y: Math.random(),
+        phase: rand(0, TAU),
+        size: rand(0.5, 1.6),
+        speed: rand(0.5, 1.4)
+      });
+    }
+  }());
+
   function drawHeartAura() {
     var t = introElapsed;
     if (t > T_REVEAL + 1.6) return;
@@ -559,21 +628,54 @@
     var cx = w / 2;
     var cy = h * 0.507;
     var ctx = snowCtx;
+    var heartW = (w < h) ? w * 0.55 : m * 0.32;
 
     var appear = smoothstep(t / 0.9);
     var fade = 1 - smoothstep((t - T_REVEAL) / 1.8);
-    var pulse = 0.9 + 0.1 * Math.sin(t * 3.1);
     var alpha = appear * fade;
 
+    /* 稀疏星点，填补开场夜空 */
+    var starFade = smoothstep(t / 1.2) * (1 - smoothstep((t - (T_REVEAL + 1.4)) / 1.6));
+    if (starFade > 0.001) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (var s = 0; s < introStars.length; s++) {
+        var st = introStars[s];
+        var tw = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * st.speed + st.phase));
+        ctx.fillStyle = 'rgba(255,225,240,' + (0.32 * starFade * tw).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(st.x * w, st.y * h, st.size, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
     if (alpha > 0.001) {
-      var R = m * 0.26 * pulse;
+      var pulse = 1 + 0.10 * heartPulse(t);
+      var R = heartW * 0.85 * pulse;
       var g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 2.2);
-      g.addColorStop(0, 'rgba(255,195,230,' + (0.38 * alpha).toFixed(3) + ')');
-      g.addColorStop(0.45, 'rgba(255,135,200,' + (0.16 * alpha).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(255,135,200,0)');
+      g.addColorStop(0, 'rgba(255,175,215,' + (0.34 * alpha).toFixed(3) + ')');
+      g.addColorStop(0.45, 'rgba(255,110,185,' + (0.12 * alpha).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(255,110,185,0)');
       ctx.globalCompositeOperation = 'lighter';
       ctx.fillStyle = g;
       ctx.fillRect(cx - R * 2.4, cy - R * 2.4, R * 4.8, R * 4.8);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+
+    /* 爱心周围的微小光点 */
+    if (alpha > 0.001) {
+      ctx.globalCompositeOperation = 'lighter';
+      for (var k = 0; k < heartSparkles.length; k++) {
+        var sp = heartSparkles[k];
+        var sa = sp.ang + t * sp.speed;
+        var sx = cx + Math.cos(sa) * heartW * sp.rad * 0.85;
+        var sy = cy + Math.sin(sa) * heartW * sp.rad * 0.75;
+        var tw = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.8 + sp.phase));
+        ctx.fillStyle = 'rgba(255,235,248,' + (0.55 * alpha * tw).toFixed(3) + ')';
+        ctx.beginPath();
+        ctx.arc(sx, sy, sp.size, 0, TAU);
+        ctx.fill();
+      }
       ctx.globalCompositeOperation = 'source-over';
     }
 
@@ -688,8 +790,8 @@
   }
 
   function introHeartScale(t) {
-    var beat = 1 + 0.05 * Math.sin(t * 3.1) * (1 - smoothstep((t - T_REVEAL) / 0.8));
-    var base = (view.w < view.h) ? 3.5 : 3.2;
+    var beat = 1 + 0.055 * heartPulse(t) * (1 - smoothstep((t - T_REVEAL) / 0.8));
+    var base = (view.w < view.h) ? 4.6 : 4.0;
     return base * beat;
   }
 
@@ -722,8 +824,8 @@
     var step = Math.max(0, Math.min(0.05, rawDt));
     introElapsed += step;
 
-    // 开场时爱心慢速旋转，树长成后恢复原速
-    var spinRamp = 0.25 + 0.75 * smoothstep((introElapsed - T_REVEAL) / 1.5);
+    // 开场爱心正对镜头，开始生长后再旋转
+    var spinRamp = introElapsed < T_REVEAL ? 0 : smoothstep((introElapsed - T_REVEAL) / 1.5);
     var dt = Math.max(0, Math.min(0.05, rawDt));
     angle += SPIN_SPEED * dt * spinRamp;
     if (angle > TAU) angle -= TAU;
